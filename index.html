@@ -76,6 +76,13 @@
     <h1>RetryCost Meter</h1>
     <p class="sub">Rough weekly bill from AI agent retries. Tune inputs, see the meter move.</p>
 
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem;padding:0.75rem 1rem">
+      <span class="note" style="margin:0;width:100%">Quick presets</span>
+      <button type="button" data-preset="cursor" style="flex:1;min-width:120px;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #3a4d66;background:#243044;color:var(--text);cursor:pointer">Cursor agent day</button>
+      <button type="button" data-preset="light" style="flex:1;min-width:120px;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #3a4d66;background:#243044;color:var(--text);cursor:pointer">Light week</button>
+      <button type="button" data-preset="heavy" style="flex:1;min-width:120px;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #3a4d66;background:#243044;color:var(--text);cursor:pointer">Heavy retry week</button>
+    </div>
+
     <div class="card">
       <label for="model">Model (USD per 1M output tokens)</label>
       <select id="model">
@@ -157,6 +164,24 @@
       $("customWrap").hidden = $("model").value !== "custom";
       calc();
     }
+    const presets = {
+      cursor: { model: "10", tokens: 6000, retries: 5, sessions: 15, tasks: 4, waste: 40 },
+      light: { model: "2", tokens: 2500, retries: 2, sessions: 6, tasks: 2, waste: 20 },
+      heavy: { model: "15", tokens: 8000, retries: 6, sessions: 20, tasks: 5, waste: 50 },
+    };
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = presets[btn.getAttribute("data-preset")];
+        if (!p) return;
+        $("model").value = p.model;
+        $("tokens").value = p.tokens;
+        $("retries").value = p.retries;
+        $("sessions").value = p.sessions;
+        $("tasks").value = p.tasks;
+        $("waste").value = p.waste;
+        syncCustom();
+      });
+    });
     els.forEach((id) => $(id).addEventListener("input", id === "model" ? syncCustom : calc));
     syncCustom();
   </script>
