@@ -83,6 +83,7 @@
     a { color: var(--accent); }
     .cuts { margin: 0; padding-left: 1.1rem; line-height: 1.55; }
     .cuts li { margin: .35rem 0; }
+    .hint { display: block; margin: .3rem 0 .75rem; font-size: .78rem; line-height: 1.35; opacity: .72; }
   </style>
 </head>
 <body>
@@ -118,27 +119,32 @@
       <div class="row">
         <div>
           <label for="ctx">Context sent per attempt (input tokens)</label>
-          <input type="number" id="ctx" min="0" step="1000" value="30000" />
+          <input type="number" id="ctx" min="0" step="1000" value="30000" aria-describedby="ctxHint" />
+          <small class="hint" id="ctxHint">Files, chat history and instructions sent with each try. A big repo task is often 30k to 100k.</small>
         </div>
         <div>
           <label for="tokens">Output tokens per attempt</label>
-          <input type="number" id="tokens" min="0" step="500" value="4000" />
+          <input type="number" id="tokens" min="0" step="500" value="4000" aria-describedby="tokHint" />
+          <small class="hint" id="tokHint">Code and text the agent writes back on each try.</small>
         </div>
       </div>
 
       <div class="row">
         <div>
           <label for="retries">Attempts per successful fix</label>
-          <input type="number" id="retries" min="1" step="1" value="4" />
+          <input type="number" id="retries" min="1" step="1" value="4" aria-describedby="retHint" />
+          <small class="hint" id="retHint">Counts the try that works. 4 means 3 failed tries, then 1 that sticks.</small>
         </div>
         <div>
           <label for="sessions">Coding sessions / week</label>
-          <input type="number" id="sessions" min="1" step="1" value="12" />
+          <input type="number" id="sessions" min="1" step="1" value="12" aria-describedby="sesHint" />
+          <small class="hint" id="sesHint">Times a week you sit down and work with the agent.</small>
         </div>
       </div>
 
       <label for="tasks">Agent tasks per session</label>
-      <input type="number" id="tasks" min="1" step="1" value="3" />
+      <input type="number" id="tasks" min="1" step="1" value="3" aria-describedby="taskHint" />
+      <small class="hint" id="taskHint">Separate things you ask it to fix or build in one session.</small>
     </div>
 
     <div class="card">
@@ -180,7 +186,7 @@
       Haiku 5.5 switches to $0.50 / $2.50 above 100k input tokens; OpenAI rates assume prompts up to 272k. No caching or batch discounts. Estimates only, not a billing integration.</p>
 
     <footer>
-      v4: step-by-step explainer, real input + output pricing, current models, model comparison, ways to cut it, shareable links ·
+      v5: plain-English hints on every input, step-by-step explainer, real input + output pricing, current models, model comparison, ways to cut it, shareable links ·
       By <a href="https://github.com/shahaman098" rel="noopener">@amanshahcode</a> · Merry Shipmas 2026
     </footer>
   </main>
