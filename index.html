@@ -153,6 +153,12 @@
     </div>
 
     <div class="card">
+      <h2>How this number is built</h2>
+      <ol id="how" class="cuts"></ol>
+      <p class="note">Who it is for: anyone paying per token for a coding agent (API keys, Claude Code, Cursor or Copilot on usage pricing). Not sure which model you use? Pick a preset above; the steps update with it.</p>
+    </div>
+
+    <div class="card">
       <h2>Three ways to cut it</h2>
       <ul id="cuts" class="cuts"></ul>
       <p class="note">Each line changes one input and keeps the rest. Savings are per year at your current settings.</p>
@@ -174,7 +180,7 @@
       Haiku 5.5 switches to $0.50 / $2.50 above 100k input tokens; OpenAI rates assume prompts up to 272k. No caching or batch discounts. Estimates only, not a billing integration.</p>
 
     <footer>
-      v3.1: real input + output pricing, current models, model comparison, ways to cut it, shareable links ·
+      v4: step-by-step explainer, real input + output pricing, current models, model comparison, ways to cut it, shareable links ·
       By <a href="https://github.com/shahaman098" rel="noopener">@amanshahcode</a> · Merry Shipmas 2026
     </footer>
   </main>
@@ -200,7 +206,7 @@
 
     const FIELDS = ["model", "customIn", "customOut", "ctx", "tokens", "retries", "sessions", "tasks"];
     const num = (id) => Math.max(0, Number($(id).value) || 0);
-    const money = (v) => "$" + v.toLocaleString("en-US", v >= 100
+    const money = (v) => (v > 0 && v < 0.01) ? "$" + v.toFixed(4) : "$" + v.toLocaleString("en-US", v >= 100
       ? { maximumFractionDigits: 0 }
       : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -224,6 +230,17 @@
       $("bar").style.setProperty("--w", Math.min(100, (weekly / 150) * 100) + "%");
       $("detail").textContent =
         `${failed} failed tries per fix × ${money(perTry)} per try × ${num("sessions")} sessions × ${num("tasks")} tasks.`;
+      const r = rates();
+      const longOn = r.longAt && num("ctx") > r.longAt;
+      const pin = longOn ? r.longIn : r.in, pout = longOn ? r.longOut : r.out;
+      const fmtN = (n) => Number(n).toLocaleString("en-US");
+      $("how").innerHTML = [
+        `Each attempt resends your context: ${fmtN(num("ctx"))} input tokens × $${pin} per million = <strong>${money(num("ctx") / 1e6 * pin)}</strong>.`,
+        `The agent writes code back: ${fmtN(num("tokens"))} output tokens × $${pout} per million = <strong>${money(num("tokens") / 1e6 * pout)}</strong>.`,
+        `So every try costs <strong>${money(perTry)}</strong>, whether it works or not.`,
+        `${Math.max(1, Math.round(num("retries")))} attempts per fix means <strong>${failed} failed</strong> (the last one is the one you keep).`,
+        `${failed} × ${money(perTry)} × ${num("sessions")} sessions × ${num("tasks")} tasks = <strong>${money(weekly)} a week</strong> spent on attempts you threw away.`,
+      ].map((x) => `<li>${x}</li>`).join("");
       const cuts = [];
       if (failed >= 1) {
         const w1 = weeklyFor(rates(), { retries: num("retries") - 1 }).weekly;
