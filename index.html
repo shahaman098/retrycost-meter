@@ -81,6 +81,8 @@
     #copied { font-size: 0.8rem; color: var(--accent); }
     footer { margin-top: 2rem; font-size: 0.75rem; color: var(--muted); }
     a { color: var(--accent); }
+    .cuts { margin: 0; padding-left: 1.1rem; line-height: 1.55; }
+    .cuts li { margin: .35rem 0; }
   </style>
 </head>
 <body>
@@ -151,6 +153,12 @@
     </div>
 
     <div class="card">
+      <h2>Three ways to cut it</h2>
+      <ul id="cuts" class="cuts"></ul>
+      <p class="note">Each line changes one input and keeps the rest. Savings are per year at your current settings.</p>
+    </div>
+
+    <div class="card">
       <h2>Same workload, other models</h2>
       <table>
         <thead><tr><th>Model</th><th class="num">Failed tries / week</th><th class="num">vs yours</th></tr></thead>
@@ -166,7 +174,7 @@
       Haiku 5.5 switches to $0.50 / $2.50 above 100k input tokens; OpenAI rates assume prompts up to 272k. No caching or batch discounts. Estimates only, not a billing integration.</p>
 
     <footer>
-      v3: real input + output pricing, current models, model comparison, shareable links ·
+      v3.1: real input + output pricing, current models, model comparison, ways to cut it, shareable links ·
       By <a href="https://github.com/shahaman098" rel="noopener">@amanshahcode</a> · Merry Shipmas 2026
     </footer>
   </main>
@@ -200,11 +208,12 @@
       if (sel.value === "custom") return { in: num("customIn"), out: num("customOut") };
       return MODELS.find((m) => m.id === sel.value);
     }
-    function weeklyFor(r) {
-      const failed = Math.max(1, Math.round(num("retries"))) - 1;
-      const long = r.longAt && num("ctx") > r.longAt;
+    function weeklyFor(r, o = {}) {
+      const ctx = o.ctx ?? num("ctx");
+      const failed = Math.max(1, Math.round(o.retries ?? num("retries"))) - 1;
+      const long = r.longAt && ctx > r.longAt;
       const pin = long ? r.longIn : r.in, pout = long ? r.longOut : r.out;
-      const perTry = (num("ctx") / 1e6) * pin + (num("tokens") / 1e6) * pout;
+      const perTry = (ctx / 1e6) * pin + (num("tokens") / 1e6) * pout;
       return { failed, perTry, weekly: failed * perTry * num("sessions") * num("tasks") };
     }
     function calc() {
@@ -215,6 +224,18 @@
       $("bar").style.setProperty("--w", Math.min(100, (weekly / 150) * 100) + "%");
       $("detail").textContent =
         `${failed} failed tries per fix × ${money(perTry)} per try × ${num("sessions")} sessions × ${num("tasks")} tasks.`;
+      const cuts = [];
+      if (failed >= 1) {
+        const w1 = weeklyFor(rates(), { retries: num("retries") - 1 }).weekly;
+        cuts.push(`<li><strong>${money((weekly - w1) * 52)} a year</strong> if one fewer try per fix fails (a clearer prompt, a failing test written first, or a smaller task).</li>`);
+      }
+      const w2 = weeklyFor(rates(), { ctx: num("ctx") / 2 }).weekly;
+      cuts.push(`<li><strong>${money((weekly - w2) * 52)} a year</strong> if each try resends half the context (point the agent at the files that matter instead of the whole repo).</li>`);
+      const cheapest = MODELS.map((m) => ({ m, w: weeklyFor(m).weekly })).sort((a, b) => a.w - b.w)[0];
+      if (cheapest.w < weekly - 0.005) {
+        cuts.push(`<li><strong>${money((weekly - cheapest.w) * 52)} a year</strong> on ${cheapest.m.name}, if it fixes things in the same number of tries (often it will not: test it on a few real tasks first).</li>`);
+      }
+      $("cuts").innerHTML = failed >= 1 ? cuts.join("") : "<li>No failed tries at these settings: nothing to cut.</li>";
       const rows = MODELS.map((m) => ({ m, w: weeklyFor(m).weekly })).sort((a, b) => a.w - b.w);
       $("compare").innerHTML = rows.map(({ m, w }) => {
         const diff = w - weekly;
