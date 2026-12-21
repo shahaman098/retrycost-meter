@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RetryCost Meter</title>
-  <meta name="description" content="Estimate weekly spend from AI coding retries for indie devs and small teams." />
+  <meta name="description" content="Estimate what failed AI coding-agent retries cost you each week, and which model would make them cheaper." />
   <style>
     :root {
       --bg: #0f1419;
@@ -13,6 +13,7 @@
       --text: #e8eef5;
       --muted: #8b9cb3;
       --warn: #ffb347;
+      --line: #2a384d;
     }
     * { box-sizing: border-box; }
     body {
@@ -23,12 +24,13 @@
       min-height: 100vh;
       line-height: 1.5;
     }
-    main { max-width: 640px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    main { max-width: 680px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
     h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
+    h2 { font-size: 1rem; margin: 0 0 0.75rem; }
     .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.95rem; }
     .card {
       background: var(--card);
-      border: 1px solid #2a384d;
+      border: 1px solid var(--line);
       border-radius: 12px;
       padding: 1.25rem 1.35rem;
       margin-bottom: 1rem;
@@ -46,27 +48,37 @@
     }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
-    .result {
-      font-size: 2.25rem;
-      font-weight: 700;
-      color: var(--accent);
+    .presets { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    button {
+      flex: 1;
+      min-width: 120px;
+      padding: 0.5rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid #3a4d66;
+      background: #243044;
+      color: var(--text);
+      font-size: 0.9rem;
+      cursor: pointer;
     }
+    button:hover { border-color: var(--accent); }
+    .result { font-size: 2.25rem; font-weight: 700; color: var(--accent); }
     .result small { font-size: 1rem; color: var(--muted); font-weight: 400; }
-    .bar {
-      height: 8px;
-      background: #2a384d;
-      border-radius: 4px;
-      margin: 1rem 0 0.5rem;
-      overflow: hidden;
-    }
+    .month { color: var(--text); font-size: 1rem; margin-top: 0.15rem; }
+    .bar { height: 8px; background: var(--line); border-radius: 4px; margin: 1rem 0 0.5rem; overflow: hidden; }
     .bar span {
-      display: block;
-      height: 100%;
+      display: block; height: 100%;
       background: linear-gradient(90deg, var(--accent), var(--warn));
-      width: var(--w, 50%);
-      transition: width 0.3s ease;
+      width: var(--w, 50%); transition: width 0.3s ease;
     }
     .note { font-size: 0.8rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.4rem 0.3rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 500; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.current td { color: var(--accent); font-weight: 600; }
+    .share { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+    .share button { flex: 0 0 auto; }
+    #copied { font-size: 0.8rem; color: var(--accent); }
     footer { margin-top: 2rem; font-size: 0.75rem; color: var(--muted); }
     a { color: var(--accent); }
   </style>
@@ -74,116 +86,171 @@
 <body>
   <main>
     <h1>RetryCost Meter</h1>
-    <p class="sub">Rough weekly bill from AI agent retries. Tune inputs, see the meter move.</p>
+    <p class="sub">What failed AI coding-agent retries cost you each week. Every failed try resends your context and burns output, so this counts both.</p>
 
-    <div class="card" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem;padding:0.75rem 1rem">
-      <span class="note" style="margin:0;width:100%">Quick presets</span>
-      <button type="button" data-preset="cursor" style="flex:1;min-width:120px;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #3a4d66;background:#243044;color:var(--text);cursor:pointer">Cursor agent day</button>
-      <button type="button" data-preset="light" style="flex:1;min-width:120px;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #3a4d66;background:#243044;color:var(--text);cursor:pointer">Light week</button>
-      <button type="button" data-preset="heavy" style="flex:1;min-width:120px;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #3a4d66;background:#243044;color:var(--text);cursor:pointer">Heavy retry week</button>
+    <div class="card">
+      <span class="note">Quick presets</span>
+      <div class="presets" style="margin-top:0.4rem">
+        <button type="button" data-preset="light">Light week</button>
+        <button type="button" data-preset="agent">Agent-heavy day job</button>
+        <button type="button" data-preset="heavy">Heavy retry week</button>
+      </div>
     </div>
 
     <div class="card">
-      <label for="model">Model (USD per 1M output tokens)</label>
-      <select id="model">
-        <option value="2">GPT-4o mini ($2)</option>
-        <option value="10" selected>Claude Sonnet ($10)</option>
-        <option value="15">GPT-4o ($15)</option>
-        <option value="25">Opus class ($25)</option>
-        <option value="custom">Custom rate</option>
-      </select>
+      <label for="model">Model (USD per 1M tokens: input / output)</label>
+      <select id="model"></select>
       <div id="customWrap" hidden>
-        <label for="customRate">Custom $ / 1M output tokens</label>
-        <input type="number" id="customRate" min="0.5" step="0.5" value="10" />
+        <div class="row">
+          <div>
+            <label for="customIn">Custom $ / 1M input tokens</label>
+            <input type="number" id="customIn" min="0" step="0.05" value="2" />
+          </div>
+          <div>
+            <label for="customOut">Custom $ / 1M output tokens</label>
+            <input type="number" id="customOut" min="0" step="0.05" value="10" />
+          </div>
+        </div>
       </div>
 
       <div class="row">
         <div>
-          <label for="tokens">Avg output tokens per attempt</label>
-          <input type="number" id="tokens" min="500" step="500" value="4000" />
+          <label for="ctx">Context sent per attempt (input tokens)</label>
+          <input type="number" id="ctx" min="0" step="1000" value="30000" />
         </div>
         <div>
-          <label for="retries">Retries per successful fix</label>
+          <label for="tokens">Output tokens per attempt</label>
+          <input type="number" id="tokens" min="0" step="500" value="4000" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="retries">Attempts per successful fix</label>
           <input type="number" id="retries" min="1" step="1" value="4" />
         </div>
-      </div>
-
-      <div class="row">
         <div>
           <label for="sessions">Coding sessions / week</label>
           <input type="number" id="sessions" min="1" step="1" value="12" />
         </div>
-        <div>
-          <label for="tasks">Agent tasks per session</label>
-          <input type="number" id="tasks" min="1" step="1" value="3" />
-        </div>
       </div>
 
-      <label for="waste">Share of retries that waste full context (0-100%)</label>
-      <input type="range" id="waste" min="0" max="100" value="35" />
+      <label for="tasks">Agent tasks per session</label>
+      <input type="number" id="tasks" min="1" step="1" value="3" />
     </div>
 
     <div class="card">
-      <div class="result" id="weekly">$0 <small>/ week (est.)</small></div>
+      <div class="result" id="weekly">$0 <small>/ week on failed tries (est.)</small></div>
+      <div class="month" id="monthly"></div>
       <div class="bar"><span id="bar"></span></div>
       <p id="detail" class="note"></p>
-      <p class="note">Not a billing integration. Estimates only. Built for Merry Shipmas London hub.</p>
+      <div class="share">
+        <button type="button" id="shareBtn">Copy link to this result</button>
+        <span id="copied" aria-live="polite"></span>
+      </div>
     </div>
 
+    <div class="card">
+      <h2>Same workload, other models</h2>
+      <table>
+        <thead><tr><th>Model</th><th class="num">Failed tries / week</th><th class="num">vs yours</th></tr></thead>
+        <tbody id="compare"></tbody>
+      </table>
+      <p class="note">Same tokens and retry count for every model. A cheaper model that needs more retries can still cost more, so raise "attempts per fix" to test that.</p>
+    </div>
+
+    <p class="note">Standard list prices as of 19 Dec 2026 from the official pages:
+      <a href="https://platform.claude.com/docs/en/about-claude/pricing" rel="noopener">Anthropic</a>,
+      <a href="https://developers.openai.com/api/docs/pricing" rel="noopener">OpenAI</a>,
+      <a href="https://aistudio.google.com/docs/pricing" rel="noopener">Google</a>.
+      Haiku 5.5 switches to $0.50 / $2.50 above 100k input tokens; OpenAI rates assume prompts up to 272k. No caching or batch discounts. Estimates only, not a billing integration.</p>
+
     <footer>
+      v3: real input + output pricing, current models, model comparison, shareable links ·
       By <a href="https://github.com/shahaman098" rel="noopener">@amanshahcode</a> · Merry Shipmas 2026
     </footer>
   </main>
   <script>
+    // USD per 1M tokens, standard tier, checked 19 Dec 2026.
+    const MODELS = [
+      { id: "haiku-5.5",      name: "Claude Haiku 5.5",      in: 0.10, out: 0.50, longAt: 100000, longIn: 0.50, longOut: 2.50 },
+      { id: "sonnet-5.5",     name: "Claude Sonnet 5.5",     in: 2,    out: 10 },
+      { id: "opus-5.5",       name: "Claude Opus 5.5",       in: 4,    out: 20 },
+      { id: "fable-5.2",      name: "Claude Fable 5.2",      in: 8,    out: 40 },
+      { id: "gpt-6-luna",     name: "GPT-6 Luna",            in: 0.10, out: 0.50 },
+      { id: "gpt-6.2-sol",    name: "GPT-6.2 Sol",           in: 2,    out: 10 },
+      { id: "gpt-6.3-astra",  name: "GPT-6.3 Astra",         in: 8,    out: 40 },
+      { id: "gemini-3.1-fl",  name: "Gemini 3.1 Flash-Lite", in: 0.25, out: 1.50 },
+      { id: "gemini-3.8-fl",  name: "Gemini 3.8 Flash",      in: 0.75, out: 3.75 },
+      { id: "gemini-4-carbon",name: "Gemini 4 Carbon",       in: 4,    out: 20 },
+    ];
     const $ = (id) => document.getElementById(id);
-    const els = ["model", "customRate", "tokens", "retries", "sessions", "tasks", "waste"];
-    function rate() {
-      const m = $("model").value;
-      if (m === "custom") return Number($("customRate").value) || 0;
-      return Number(m);
+    const sel = $("model");
+    MODELS.forEach((m) => sel.add(new Option(`${m.name} ($${m.in} / $${m.out})`, m.id)));
+    sel.add(new Option("Custom rates", "custom"));
+    sel.value = "sonnet-5.5";
+
+    const FIELDS = ["model", "customIn", "customOut", "ctx", "tokens", "retries", "sessions", "tasks"];
+    const num = (id) => Math.max(0, Number($(id).value) || 0);
+    const money = (v) => "$" + v.toLocaleString("en-US", v >= 100
+      ? { maximumFractionDigits: 0 }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function rates() {
+      if (sel.value === "custom") return { in: num("customIn"), out: num("customOut") };
+      return MODELS.find((m) => m.id === sel.value);
+    }
+    function weeklyFor(r) {
+      const failed = Math.max(1, Math.round(num("retries"))) - 1;
+      const long = r.longAt && num("ctx") > r.longAt;
+      const pin = long ? r.longIn : r.in, pout = long ? r.longOut : r.out;
+      const perTry = (num("ctx") / 1e6) * pin + (num("tokens") / 1e6) * pout;
+      return { failed, perTry, weekly: failed * perTry * num("sessions") * num("tasks") };
     }
     function calc() {
-      const r = rate();
-      const tok = Number($("tokens").value) || 0;
-      const retries = Math.max(1, Number($("retries").value) || 1);
-      const sess = Number($("sessions").value) || 0;
-      const tasks = Number($("tasks").value) || 0;
-      const waste = Number($("waste").value) / 100;
-      const failedAttempts = retries - 1;
-      const costPerAttempt = (tok / 1e6) * r;
-      const perTask = failedAttempts * costPerAttempt * (1 + waste);
-      const weekly = perTask * sess * tasks;
-      $("weekly").innerHTML = `$${weekly.toFixed(2)} <small>/ week (est.)</small>`;
-      const cap = 150;
-      const pct = Math.min(100, (weekly / cap) * 100);
-      $("bar").style.setProperty("--w", pct + "%");
+      $("customWrap").hidden = sel.value !== "custom";
+      const { failed, perTry, weekly } = weeklyFor(rates());
+      $("weekly").innerHTML = `${money(weekly)} <small>/ week on failed tries (est.)</small>`;
+      $("monthly").textContent = `≈ ${money(weekly * 52 / 12)} a month, ${money(weekly * 52)} a year`;
+      $("bar").style.setProperty("--w", Math.min(100, (weekly / 150) * 100) + "%");
       $("detail").textContent =
-        `${failedAttempts} failed tries per success × $${costPerAttempt.toFixed(4)} per try × ${sess} sessions × ${tasks} tasks. Waste multiplier ${(1 + waste).toFixed(2)}×.`;
+        `${failed} failed tries per fix × ${money(perTry)} per try × ${num("sessions")} sessions × ${num("tasks")} tasks.`;
+      const rows = MODELS.map((m) => ({ m, w: weeklyFor(m).weekly })).sort((a, b) => a.w - b.w);
+      $("compare").innerHTML = rows.map(({ m, w }) => {
+        const diff = w - weekly;
+        const vs = Math.abs(diff) < 0.005 ? "same" : (diff < 0 ? "−" : "+") + money(Math.abs(diff));
+        return `<tr class="${m.id === sel.value ? "current" : ""}"><td>${m.name}</td><td class="num">${money(w)}</td><td class="num">${vs}</td></tr>`;
+      }).join("");
+      const params = new URLSearchParams();
+      FIELDS.forEach((id) => { if (id.startsWith("custom") && sel.value !== "custom") return; params.set(id, $(id).value); });
+      history.replaceState(null, "", "#" + params.toString());
     }
-    function syncCustom() {
-      $("customWrap").hidden = $("model").value !== "custom";
+
+    const presets = {
+      light: { model: "haiku-5.5", ctx: 10000, tokens: 2500, retries: 2, sessions: 6, tasks: 2 },
+      agent: { model: "sonnet-5.5", ctx: 40000, tokens: 6000, retries: 4, sessions: 15, tasks: 4 },
+      heavy: { model: "opus-5.5", ctx: 80000, tokens: 8000, retries: 6, sessions: 20, tasks: 5 },
+    };
+    function apply(values) {
+      Object.entries(values).forEach(([k, v]) => {
+        if (!FIELDS.includes(k)) return;
+        if (k === "model" && ![...sel.options].some((o) => o.value === v)) return;
+        $(k).value = v;
+      });
       calc();
     }
-    const presets = {
-      cursor: { model: "10", tokens: 6000, retries: 5, sessions: 15, tasks: 4, waste: 40 },
-      light: { model: "2", tokens: 2500, retries: 2, sessions: 6, tasks: 2, waste: 20 },
-      heavy: { model: "15", tokens: 8000, retries: 6, sessions: 20, tasks: 5, waste: 50 },
-    };
-    document.querySelectorAll("[data-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const p = presets[btn.getAttribute("data-preset")];
-        if (!p) return;
-        $("model").value = p.model;
-        $("tokens").value = p.tokens;
-        $("retries").value = p.retries;
-        $("sessions").value = p.sessions;
-        $("tasks").value = p.tasks;
-        $("waste").value = p.waste;
-        syncCustom();
-      });
+    document.querySelectorAll("[data-preset]").forEach((btn) =>
+      btn.addEventListener("click", () => apply(presets[btn.dataset.preset])));
+    FIELDS.forEach((id) => $(id).addEventListener("input", calc));
+
+    $("shareBtn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(location.href); $("copied").textContent = "Link copied"; }
+      catch { $("copied").textContent = "Copy the address bar"; }
+      setTimeout(() => { $("copied").textContent = ""; }, 2500);
     });
-    els.forEach((id) => $(id).addEventListener("input", id === "model" ? syncCustom : calc));
-    syncCustom();
+
+    if (location.hash.length > 1) apply(Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+    else calc();
   </script>
 </body>
 </html>
